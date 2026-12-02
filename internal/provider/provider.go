@@ -181,10 +181,12 @@ func (p *ZentralProvider) Resources(ctx context.Context) []func() resource.Resou
 		NewTaxonomyResource,
 		NewTurboConfigurationResource,
 		NewTurboEnrollmentResource,
+		NewTurboFileExportResource,
 		NewTurboMSCPCheckResource,
 		NewTurboOneTimeJobResource,
 		NewTurboRecurringJobResource,
 		NewTurboScriptResource,
+		NewTurboSysdiagnoseResource,
 	}
 }
 

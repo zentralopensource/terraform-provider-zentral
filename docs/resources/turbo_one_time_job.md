@@ -3,12 +3,12 @@
 page_title: "zentral_turbo_one_time_job Resource - terraform-provider-zentral"
 subcategory: ""
 description: |-
-  The resource zentral_turbo_one_time_job schedules a Turbo job (script or mSCP check) to run once in a configuration.
+  The resource zentral_turbo_one_time_job schedules a Turbo job (script, mSCP check, sysdiagnose or file export) to run once in a configuration.
 ---
 
 # zentral_turbo_one_time_job (Resource)
 
-The resource `zentral_turbo_one_time_job` schedules a Turbo job (script or mSCP check) to run once in a configuration.
+The resource `zentral_turbo_one_time_job` schedules a Turbo job (script, mSCP check, sysdiagnose or file export) to run once in a configuration.
 
 ## Example Usage
 
@@ -41,7 +41,7 @@ resource "zentral_turbo_one_time_job" "gatekeeper_audit" {
 ### Required
 
 - `configuration_id` (String) `ID` of the Turbo configuration the job is scheduled in.
-- `job_id` (String) `ID` of the job to schedule. Use the `job_id` attribute of a `zentral_turbo_script` or `zentral_turbo_mscp_check`.
+- `job_id` (String) `ID` of the job to schedule. Use the `job_id` attribute of a `zentral_turbo_script`, `zentral_turbo_mscp_check`, `zentral_turbo_sysdiagnose` or `zentral_turbo_file_export`.
 
 ### Optional
 

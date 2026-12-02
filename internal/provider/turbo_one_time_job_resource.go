@@ -35,7 +35,7 @@ func (r *TurboOneTimeJobResource) Metadata(ctx context.Context, req resource.Met
 func (r *TurboOneTimeJobResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description:         "Manages Turbo one-time jobs.",
-		MarkdownDescription: "The resource `zentral_turbo_one_time_job` schedules a Turbo job (script or mSCP check) to run once in a configuration.",
+		MarkdownDescription: "The resource `zentral_turbo_one_time_job` schedules a Turbo job (script, mSCP check, sysdiagnose or file export) to run once in a configuration.",
 
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
@@ -55,8 +55,8 @@ func (r *TurboOneTimeJobResource) Schema(ctx context.Context, req resource.Schem
 				},
 			},
 			"job_id": schema.StringAttribute{
-				Description:         "ID of the job to schedule. Use the job_id attribute of a zentral_turbo_script or zentral_turbo_mscp_check.",
-				MarkdownDescription: "`ID` of the job to schedule. Use the `job_id` attribute of a `zentral_turbo_script` or `zentral_turbo_mscp_check`.",
+				Description:         "ID of the job to schedule. Use the job_id attribute of a zentral_turbo_script, zentral_turbo_mscp_check, zentral_turbo_sysdiagnose or zentral_turbo_file_export.",
+				MarkdownDescription: "`ID` of the job to schedule. Use the `job_id` attribute of a `zentral_turbo_script`, `zentral_turbo_mscp_check`, `zentral_turbo_sysdiagnose` or `zentral_turbo_file_export`.",
 				Required:            true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
