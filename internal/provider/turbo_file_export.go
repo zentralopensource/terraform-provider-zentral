@@ -32,6 +32,6 @@ func turboFileExportRequestWithState(data turboFileExport) *goztl.TurboFileExpor
 		Name:        data.Name.ValueString(),
 		Description: data.Description.ValueString(),
 		Patterns:    stringListWithStateList(data.Patterns),
-		MaxSize:     optionalIntWithState(data.MaxSize),
+		MaxSize:     int(data.MaxSize.ValueInt64()),
 	}
 }
