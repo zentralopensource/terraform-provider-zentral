@@ -1,15 +1,9 @@
-resource "zentral_turbo_configuration" "default" {
-  name = "Default"
-}
-
 resource "zentral_turbo_sysdiagnose" "support" {
   name        = "Support archive"
   description = "For the support team"
 }
 
-# a sysdiagnose runs one time only: schedule it with a one-time job
-resource "zentral_turbo_one_time_job" "support_sysdiagnose" {
-  configuration_id = zentral_turbo_configuration.default.id
-  job_id           = zentral_turbo_sysdiagnose.support.job_id
-  serial_numbers   = ["C02XXYYZZ001"]
-}
+# This only defines the sysdiagnose. No machine collects an archive until a
+# one-time job schedules it, for example with the "Schedule one-time job"
+# action on the page of the machine in the Zentral console, or with a POST to
+# the /api/turbo/one_time_jobs/ endpoint, with the job_id of the sysdiagnose.

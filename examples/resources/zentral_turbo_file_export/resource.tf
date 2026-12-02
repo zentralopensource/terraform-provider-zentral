@@ -1,7 +1,3 @@
-resource "zentral_turbo_configuration" "default" {
-  name = "Default"
-}
-
 resource "zentral_turbo_file_export" "install_logs" {
   name        = "Install logs"
   description = "The installer logs and Munki's"
@@ -16,9 +12,7 @@ resource "zentral_turbo_file_export" "install_logs" {
   max_size = 52428800
 }
 
-# a file export runs one time only: schedule it with a one-time job
-resource "zentral_turbo_one_time_job" "install_logs" {
-  configuration_id = zentral_turbo_configuration.default.id
-  job_id           = zentral_turbo_file_export.install_logs.job_id
-  serial_numbers   = ["C02XXYYZZ001"]
-}
+# This only defines the file export. No machine collects files until a
+# one-time job schedules it, for example with the "Schedule one-time job"
+# action on the page of the machine in the Zentral console, or with a POST to
+# the /api/turbo/one_time_jobs/ endpoint, with the job_id of the file export.

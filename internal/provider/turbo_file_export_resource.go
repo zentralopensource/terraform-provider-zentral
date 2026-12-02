@@ -38,8 +38,8 @@ func (r *TurboFileExportResource) Metadata(ctx context.Context, req resource.Met
 
 func (r *TurboFileExportResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description:         "Manages Turbo file exports. A file export collects the files that match a list of path patterns, and uploads them to Zentral with a manifest. It runs one time only: schedule it with a zentral_turbo_one_time_job.",
-		MarkdownDescription: "The resource `zentral_turbo_file_export` manages Turbo file exports. A file export collects the files that match a list of path patterns, and uploads them to Zentral with a manifest. It runs one time only: schedule it with a `zentral_turbo_one_time_job`.",
+		Description:         "Manages Turbo file exports. A file export collects the files that match a list of path patterns, and uploads them to Zentral with a manifest. It runs one time only, when a one-time job schedules it: the Schedule one-time job action on the page of a machine in the Zentral console, the /api/turbo/one_time_jobs/ endpoint of the API, or a zentral_turbo_one_time_job. Zentral refuses it on a zentral_turbo_recurring_job.",
+		MarkdownDescription: "The resource `zentral_turbo_file_export` manages Turbo file exports. A file export collects the files that match a list of path patterns, and uploads them to Zentral with a manifest. It runs one time only, when a one-time job schedules it: the *Schedule one-time job* action on the page of a machine in the Zentral console, the `/api/turbo/one_time_jobs/` endpoint of the API, or a `zentral_turbo_one_time_job`. Zentral refuses it on a `zentral_turbo_recurring_job`.",
 
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
@@ -88,8 +88,8 @@ func (r *TurboFileExportResource) Schema(ctx context.Context, req resource.Schem
 				Computed:            true,
 			},
 			"job_id": schema.StringAttribute{
-				Description:         "ID of the job this file export is scheduled with. Use it to reference the file export from a one-time job.",
-				MarkdownDescription: "`ID` of the job this file export is scheduled with. Use it to reference the file export from a one-time job.",
+				Description:         "ID of the job this file export is scheduled with. Use it to schedule the file export with a one-time job.",
+				MarkdownDescription: "`ID` of the job this file export is scheduled with. Use it to schedule the file export with a one-time job.",
 				Computed:            true,
 				// the job outlives the file export updates. Without this, an update
 				// makes job_id unknown, and the jobs referencing it are planned for replacement.
