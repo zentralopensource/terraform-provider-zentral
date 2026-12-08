@@ -9,7 +9,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
@@ -78,9 +77,13 @@ func (r *MDMACMEIssuerResource) Schema(ctx context.Context, req resource.SchemaR
 				},
 			},
 			"key_size": schema.Int64Attribute{
-				Description:         "The key size in bits.",
-				MarkdownDescription: "The key size in bits.",
-				Required:            true,
+				Description:         "The key size in bits. An 'ECSECPrimeRandom' key needs '192', '256', '384' or '521', the size of its curve, and defaults to '384'. An 'RSA' key needs a multiple of '8' from '1024' through '4096', and defaults to '2048'.",
+				MarkdownDescription: "The key size in bits. An `ECSECPrimeRandom` key needs `192`, `256`, `384` or `521`, the size of its curve, and defaults to `384`. An `RSA` key needs a multiple of `8` from `1024` through `4096`, and defaults to `2048`.",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers: []planmodifier.Int64{
+					acmeIssuerKeySizeDefault{},
+				},
 			},
 			"usage_flags": schema.Int64Attribute{
 				Description:         "A bitmask that specifies the use of the key: '1' is signing, '4' is encryption, and '5' is both signing and encryption. Defaults to '0'.",
@@ -101,18 +104,22 @@ func (r *MDMACMEIssuerResource) Schema(ctx context.Context, req resource.SchemaR
 				Default:             setdefault.StaticValue(types.SetValueMust(types.StringType, []attr.Value{})),
 			},
 			"hardware_bound": schema.BoolAttribute{
-				Description:         "Indicates if the private key must be bound to the device.",
-				MarkdownDescription: "Indicates if the private key must be bound to the device.",
+				Description:         "Indicates if the private key must be bound to the device. Defaults to 'true' for an 'ECSECPrimeRandom' key, and to 'false' for an 'RSA' key, which cannot be hardware bound.",
+				MarkdownDescription: "Indicates if the private key must be bound to the device. Defaults to `true` for an `ECSECPrimeRandom` key, and to `false` for an `RSA` key, which cannot be hardware bound.",
 				Optional:            true,
 				Computed:            true,
-				Default:             booldefault.StaticBool(true),
+				PlanModifiers: []planmodifier.Bool{
+					acmeIssuerHardwareBoundDefault{},
+				},
 			},
 			"attest": schema.BoolAttribute{
-				Description:         "Indicates if the device must provide an attestation that describe the device and the generated key to the ACME issuer.",
-				MarkdownDescription: "Indicates if the device must provide an attestation that describe the device and the generated key to the ACME issuer.",
+				Description:         "Indicates if the device must provide an attestation that describe the device and the generated key to the ACME issuer. Defaults to the value of 'hardware_bound': an attested key must be hardware bound.",
+				MarkdownDescription: "Indicates if the device must provide an attestation that describe the device and the generated key to the ACME issuer. Defaults to the value of `hardware_bound`: an attested key must be hardware bound.",
 				Optional:            true,
 				Computed:            true,
-				Default:             booldefault.StaticBool(true),
+				PlanModifiers: []planmodifier.Bool{
+					acmeIssuerAttestDefault{},
+				},
 			},
 			"backend": schema.StringAttribute{
 				Description:         "ACME issuer backend.",

@@ -1,6 +1,13 @@
 package provider
 
 import (
+	"context"
+	"fmt"
+
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/zentralopensource/goztl"
 )
@@ -8,6 +15,8 @@ import (
 const (
 	tfACMEIssuerRSAKeyType              string = "RSA"
 	tfACMEIssuerECSECPrimeRandomKeyType        = "ECSECPrimeRandom"
+	tfACMEIssuerDefaultECKeySize        int64  = 384
+	tfACMEIssuerDefaultRSAKeySize       int64  = 2048
 	tfACMEIssuerDefaultKeyUsage         int64  = 0
 )
 
@@ -65,5 +74,116 @@ func mdmACMEIssuerRequestWithState(data mdmACMEIssuer) *goztl.MDMACMEIssuerReque
 		MicrosoftCA:      microsoftCABackendWithState(data.MicrosoftCA),
 		OktaCA:           microsoftCABackendWithState(data.OktaCA),
 		StaticChallenge:  staticChallengeBackendWithState(data.StaticChallenge),
+	}
+}
+
+func acmeIssuerDefaultKeySize(keyType string) int64 {
+	if keyType == tfACMEIssuerRSAKeyType {
+		return tfACMEIssuerDefaultRSAKeySize
+	}
+	return tfACMEIssuerDefaultECKeySize
+}
+
+// A static default can only fit one key type: 384 is a P-384 curve, and too small for an RSA key.
+type acmeIssuerKeySizeDefault struct{}
+
+func (m acmeIssuerKeySizeDefault) Description(ctx context.Context) string {
+	return fmt.Sprintf(
+		"Defaults to %d for an %s key, and to %d for an %s key.",
+		tfACMEIssuerDefaultECKeySize, tfACMEIssuerECSECPrimeRandomKeyType,
+		tfACMEIssuerDefaultRSAKeySize, tfACMEIssuerRSAKeyType,
+	)
+}
+
+func (m acmeIssuerKeySizeDefault) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (m acmeIssuerKeySizeDefault) PlanModifyInt64(ctx context.Context, req planmodifier.Int64Request, resp *planmodifier.Int64Response) {
+	if !req.ConfigValue.IsNull() {
+		return
+	}
+	var keyType types.String
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("key_type"), &keyType)...)
+	if resp.Diagnostics.HasError() || keyType.IsNull() || keyType.IsUnknown() {
+		return
+	}
+	resp.PlanValue = types.Int64Value(acmeIssuerDefaultKeySize(keyType.ValueString()))
+}
+
+// hardware_bound defaults to true for an ECSECPrimeRandom key, and to false for an RSA key, which cannot be
+// hardware bound. Unknown when hardware_bound is unset and key_type unknown.
+func acmeIssuerHardwareBound(hardwareBound types.Bool, keyType types.String) types.Bool {
+	if !hardwareBound.IsNull() {
+		return hardwareBound
+	}
+	if keyType.IsNull() || keyType.IsUnknown() {
+		return types.BoolUnknown()
+	}
+	return types.BoolValue(keyType.ValueString() != tfACMEIssuerRSAKeyType)
+}
+
+// attest defaults to hardware_bound: an attested key must be hardware bound, and a hardware-bound key is
+// attested unless attest is false.
+func acmeIssuerAttest(attest types.Bool, hardwareBound types.Bool, keyType types.String) types.Bool {
+	if !attest.IsNull() {
+		return attest
+	}
+	return acmeIssuerHardwareBound(hardwareBound, keyType)
+}
+
+func acmeIssuerFlagsConfig(ctx context.Context, config tfsdk.Config) (hardwareBound types.Bool, attest types.Bool, keyType types.String, diags diag.Diagnostics) {
+	diags.Append(config.GetAttribute(ctx, path.Root("hardware_bound"), &hardwareBound)...)
+	diags.Append(config.GetAttribute(ctx, path.Root("attest"), &attest)...)
+	diags.Append(config.GetAttribute(ctx, path.Root("key_type"), &keyType)...)
+	return
+}
+
+// Static defaults can only fit one key type: true for hardware_bound and attest is refused for an RSA key.
+type acmeIssuerHardwareBoundDefault struct{}
+
+func (m acmeIssuerHardwareBoundDefault) Description(ctx context.Context) string {
+	return fmt.Sprintf("Defaults to true for an %s key, and to false for an %s key.", tfACMEIssuerECSECPrimeRandomKeyType, tfACMEIssuerRSAKeyType)
+}
+
+func (m acmeIssuerHardwareBoundDefault) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (m acmeIssuerHardwareBoundDefault) PlanModifyBool(ctx context.Context, req planmodifier.BoolRequest, resp *planmodifier.BoolResponse) {
+	if !req.ConfigValue.IsNull() {
+		return
+	}
+	hardwareBound, _, keyType, diags := acmeIssuerFlagsConfig(ctx, req.Config)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if v := acmeIssuerHardwareBound(hardwareBound, keyType); !v.IsUnknown() {
+		resp.PlanValue = v
+	}
+}
+
+type acmeIssuerAttestDefault struct{}
+
+func (m acmeIssuerAttestDefault) Description(ctx context.Context) string {
+	return "Defaults to the value of hardware_bound."
+}
+
+func (m acmeIssuerAttestDefault) MarkdownDescription(ctx context.Context) string {
+	return "Defaults to the value of `hardware_bound`."
+}
+
+func (m acmeIssuerAttestDefault) PlanModifyBool(ctx context.Context, req planmodifier.BoolRequest, resp *planmodifier.BoolResponse) {
+	if !req.ConfigValue.IsNull() {
+		return
+	}
+	hardwareBound, attest, keyType, diags := acmeIssuerFlagsConfig(ctx, req.Config)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if v := acmeIssuerAttest(attest, hardwareBound, keyType); !v.IsUnknown() {
+		resp.PlanValue = v
 	}
 }

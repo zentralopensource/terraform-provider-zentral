@@ -161,7 +161,6 @@ resource  "zentral_mdm_acme_issuer" "test" {
   name               = %[1]q
   directory_url      = "https://www.example.com/acme1"
   key_type           = "ECSECPrimeRandom"
-  key_size           = 384
   usage_flags        = 1
   extended_key_usage = ["1.3.6.1.5.5.7.3.2"]
   backend          = "STATIC_CHALLENGE"
@@ -179,10 +178,7 @@ resource  "zentral_mdm_acme_issuer" "test" {
   description        = "Description"
   directory_url      = "https://www.example.com/acme2"
   key_type           = "RSA"
-  key_size           = 2048
   usage_flags        = 5
-  hardware_bound     = false
-  attest             = false
   backend            = "OKTA_CA"
   okta_ca            = {
       url      = "https://www.example.com/okta"
