@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -18,6 +20,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces
 var _ resource.Resource = &TurboOneTimeJobResource{}
 var _ resource.ResourceWithImportState = &TurboOneTimeJobResource{}
+var _ resource.ResourceWithValidateConfig = &TurboOneTimeJobResource{}
 
 func NewTurboOneTimeJobResource() resource.Resource {
 	return &TurboOneTimeJobResource{}
@@ -71,8 +74,8 @@ func (r *TurboOneTimeJobResource) Schema(ctx context.Context, req resource.Schem
 				},
 			},
 			"not_after": schema.StringAttribute{
-				Description:         "The job is not delivered after this time, as a UTC timestamp without a timezone suffix (e.g. 2026-09-30T09:00:00). Leave unset for no expiry.",
-				MarkdownDescription: "The job is not delivered after this time, as a UTC timestamp without a timezone suffix (e.g. `2026-09-30T09:00:00`). Leave unset for no expiry.",
+				Description:         "The job is not delivered after this time, as a UTC timestamp without a timezone suffix (e.g. 2026-09-30T09:00:00). On or after not_before. Leave unset for no expiry.",
+				MarkdownDescription: "The job is not delivered after this time, as a UTC timestamp without a timezone suffix (e.g. `2026-09-30T09:00:00`). On or after `not_before`. Leave unset for no expiry.",
 				Optional:            true,
 				Validators: []validator.String{
 					naiveTimestampValidator,
@@ -111,6 +114,29 @@ func (r *TurboOneTimeJobResource) Schema(ctx context.Context, req resource.Schem
 				Default:             setdefault.StaticValue(types.SetValueMust(types.StringType, []attr.Value{})),
 			},
 		},
+	}
+}
+
+func (r *TurboOneTimeJobResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var data turboOneTimeJob
+
+	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	validateTurboOneTimeJob(&resp.Diagnostics, data)
+}
+
+func validateTurboOneTimeJob(diags *diag.Diagnostics, data turboOneTimeJob) {
+	notBefore, notBeforeOK := naiveTimestampWithState(data.NotBefore)
+	notAfter, notAfterOK := naiveTimestampWithState(data.NotAfter)
+	if notBeforeOK && notAfterOK && notAfter.Before(notBefore) {
+		diags.AddAttributeError(
+			path.Root("not_after"),
+			"Invalid Turbo one-time job not_after",
+			"not_after must be on or after not_before.",
+		)
 	}
 }
 

@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/zentralopensource/goztl"
 )
@@ -116,10 +118,59 @@ func addMDMDataAssetSourceSupportDiagnostic(
 // only form the timestamp attributes accept.
 var naiveTimestampRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$`)
 
-var naiveTimestampValidator = stringvalidator.RegexMatches(
-	naiveTimestampRe,
-	"must be a UTC timestamp without a timezone suffix, e.g. 2026-09-01T09:00:00",
-)
+const naiveTimestampLayout = "2006-01-02T15:04:05"
+
+// A value in the right format can still be no date at all, like 2026-02-30T10:00:00, which Zentral refuses.
+// Year 0 too: Go parses it, but Python dates start at year 1.
+var naiveTimestampValidator validator.String = naiveTimestampStringValidator{}
+
+type naiveTimestampStringValidator struct{}
+
+func (v naiveTimestampStringValidator) Description(ctx context.Context) string {
+	return "value must be a UTC timestamp without a timezone suffix, e.g. 2026-09-01T09:00:00"
+}
+
+func (v naiveTimestampStringValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v naiveTimestampStringValidator) ValidateString(ctx context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	value := req.ConfigValue.ValueString()
+	if !naiveTimestampRe.MatchString(value) {
+		resp.Diagnostics.AddAttributeError(
+			req.Path,
+			"Invalid Attribute Value Match",
+			fmt.Sprintf("Attribute %s must be a UTC timestamp without a timezone suffix, e.g. 2026-09-01T09:00:00, got: %s", req.Path, value),
+		)
+		return
+	}
+	if _, ok := parseNaiveTimestamp(value); !ok {
+		resp.Diagnostics.AddAttributeError(
+			req.Path,
+			"Invalid Attribute Value",
+			fmt.Sprintf("Attribute %s must be a valid date and time, got: %s", req.Path, value),
+		)
+	}
+}
+
+// For the checks across attributes. false when the value is null, unknown, or refused by naiveTimestampValidator.
+func naiveTimestampWithState(s types.String) (time.Time, bool) {
+	if s.IsNull() || s.IsUnknown() || !naiveTimestampRe.MatchString(s.ValueString()) {
+		return time.Time{}, false
+	}
+	return parseNaiveTimestamp(s.ValueString())
+}
+
+func parseNaiveTimestamp(value string) (time.Time, bool) {
+	t, err := time.Parse(naiveTimestampLayout, value)
+	if err != nil || t.Year() < 1 {
+		return time.Time{}, false
+	}
+	return t, true
+}
 
 // Strings
 

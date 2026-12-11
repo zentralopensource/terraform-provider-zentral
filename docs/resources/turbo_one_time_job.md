@@ -47,7 +47,7 @@ resource "zentral_turbo_one_time_job" "gatekeeper_audit" {
 
 - `excluded_serial_numbers` (Set of String) The serial numbers the job is excluded from.
 - `excluded_tag_ids` (Set of Number) The `ID`s of the tags the job is excluded from.
-- `not_after` (String) The job is not delivered after this time, as a UTC timestamp without a timezone suffix (e.g. `2026-09-30T09:00:00`). Leave unset for no expiry.
+- `not_after` (String) The job is not delivered after this time, as a UTC timestamp without a timezone suffix (e.g. `2026-09-30T09:00:00`). On or after `not_before`. Leave unset for no expiry.
 - `not_before` (String) The job is not delivered before this time, as a UTC timestamp without a timezone suffix (e.g. `2026-09-01T09:00:00`). Leave unset to deliver immediately.
 - `serial_numbers` (Set of String) The serial numbers the job is scoped to.
 - `tag_ids` (Set of Number) The `ID`s of the tags the job is scoped to. Empty scopes the job to all machines in the configuration.
