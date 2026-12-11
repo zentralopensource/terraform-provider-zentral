@@ -204,6 +204,8 @@ resource "zentral_mdm_data_asset" "test" {
 `, name)
 }
 
+// The tags stay after the data asset stops using them: Terraform deletes a tag removed from the
+// configuration before it updates the data asset, and Zentral refuses to delete a tag in use.
 func testAccMDMDataAssetResourceConfigSameFile(name string) string {
 	return fmt.Sprintf(`
 resource "zentral_mdm_artifact" "test" {
@@ -211,6 +213,14 @@ resource "zentral_mdm_artifact" "test" {
   type      = "Data Asset"
   channel   = "Device"
   platforms = ["macOS"]
+}
+
+resource "zentral_tag" "excluded" {
+  name = "%[1]s excluded"
+}
+
+resource "zentral_tag" "shard" {
+  name = "%[1]s shard"
 }
 
 resource "zentral_mdm_data_asset" "test" {
@@ -232,6 +242,14 @@ resource "zentral_mdm_artifact" "test" {
   type      = "Data Asset"
   channel   = "Device"
   platforms = ["macOS"]
+}
+
+resource "zentral_tag" "excluded" {
+  name = "%[1]s excluded"
+}
+
+resource "zentral_tag" "shard" {
+  name = "%[1]s shard"
 }
 
 resource "zentral_mdm_data_asset" "test" {

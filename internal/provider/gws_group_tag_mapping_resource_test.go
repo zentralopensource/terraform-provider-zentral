@@ -45,7 +45,7 @@ func TestAccGWSGroupTagMappingResource(t *testing.T) {
 			},
 			// Update and Read
 			{
-				Config: testAccGWSGroupTagMappingResourceSecondConfig(connectionName, otherTagName),
+				Config: testAccGWSGroupTagMappingResourceSecondConfig(connectionName, tagName, otherTagName),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(
 						resourceName, "group_email", "info@zentral.com"),
@@ -85,10 +85,16 @@ resource  "zentral_gws_group_tag_mapping" "test" {
 `, connectionName, tagName)
 }
 
-func testAccGWSGroupTagMappingResourceSecondConfig(connectionName string, otherTagName string) string {
+// The first tag stays after the mapping stops using it: Terraform deletes a tag removed from the
+// configuration before it updates the mapping, and Zentral refuses to delete a tag in use.
+func testAccGWSGroupTagMappingResourceSecondConfig(connectionName string, tagName string, otherTagName string) string {
 	return fmt.Sprintf(`
 data "zentral_gws_connection" "test" {
   name = %[1]q
+}
+
+resource "zentral_tag" "test" {
+  name = %[3]q
 }
 
 resource "zentral_tag" "test_other" {
@@ -100,5 +106,5 @@ resource  "zentral_gws_group_tag_mapping" "test" {
   connection_id = data.zentral_gws_connection.test.id
   tag_ids       = [zentral_tag.test_other.id]
 }
-`, connectionName, otherTagName)
+`, connectionName, otherTagName, tagName)
 }
