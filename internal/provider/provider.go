@@ -184,6 +184,7 @@ func (p *ZentralProvider) Resources(ctx context.Context) []func() resource.Resou
 		NewTurboFileExportResource,
 		NewTurboMSCPCheckResource,
 		NewTurboOneTimeJobResource,
+		NewTurboOSLogResource,
 		NewTurboRecurringJobResource,
 		NewTurboScriptResource,
 		NewTurboSysdiagnoseResource,

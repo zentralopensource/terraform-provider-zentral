@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"regexp"
 	"time"
+	"unicode/utf8"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -180,6 +181,38 @@ var trimmedStringValidator = stringvalidator.RegexMatches(
 	regexp.MustCompile(`(?s)^(?:\S(?:.*\S)?)?$`),
 	"must not start or end with whitespace",
 )
+
+// The max_length of a Django field counts characters. stringvalidator.LengthBetween counts bytes, and
+// refuses a value with non-ASCII characters that the API accepts.
+func characterLengthBetween(minLength, maxLength int) validator.String {
+	return characterLengthBetweenValidator{minLength: minLength, maxLength: maxLength}
+}
+
+type characterLengthBetweenValidator struct {
+	minLength int
+	maxLength int
+}
+
+func (v characterLengthBetweenValidator) Description(ctx context.Context) string {
+	return fmt.Sprintf("string length must be between %d and %d characters", v.minLength, v.maxLength)
+}
+
+func (v characterLengthBetweenValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v characterLengthBetweenValidator) ValidateString(ctx context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	if l := utf8.RuneCountInString(req.ConfigValue.ValueString()); l < v.minLength || l > v.maxLength {
+		resp.Diagnostics.AddAttributeError(
+			req.Path,
+			"Invalid Attribute Value Length",
+			fmt.Sprintf("Attribute %s string length must be between %d and %d characters, got: %d", req.Path, v.minLength, v.maxLength, l),
+		)
+	}
+}
 
 // Descriptions
 

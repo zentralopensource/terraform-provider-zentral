@@ -9,7 +9,7 @@ require (
 	github.com/hashicorp/terraform-plugin-go v0.31.0
 	github.com/hashicorp/terraform-plugin-log v0.11.0
 	github.com/hashicorp/terraform-plugin-sdk/v2 v2.41.1
-	github.com/zentralopensource/goztl v0.1.83
+	github.com/zentralopensource/goztl v0.1.84
 )
 
 require (
