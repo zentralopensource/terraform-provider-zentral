@@ -26,12 +26,31 @@ jobs:
         with:
           go-version-file: 'go.mod'
           cache: true
+      # Import the registry signing key with the runner's own gpg rather than a
+      # third-party action, so the private key and its passphrase are only
+      # ever handed to gpg. The key is imported as is (ASCII-armored, or
+      # base64 of the armored export), its passphrase is preset in gpg-agent
+      # so GoReleaser can sign with --batch, and the primary key fingerprint
+      # is exposed as steps.import_gpg.outputs.fingerprint.
       - name: Import GPG key
         id: import_gpg
-        uses: crazy-max/ghaction-import-gpg@2dc316deee8e90f13e1a351ab510b4d5bc0c82cd # v7.0.0
-        with:
-          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
-          passphrase: ${{ secrets.GPG_PRIVATE_KEY_PASSPHRASE }}
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          PASSPHRASE: ${{ secrets.GPG_PRIVATE_KEY_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          install -d -m 700 ~/.gnupg
+          echo allow-preset-passphrase >> ~/.gnupg/gpg-agent.conf
+          case "$GPG_PRIVATE_KEY" in
+            -----BEGIN*) printf '%s\n' "$GPG_PRIVATE_KEY" ;;
+            *) printf '%s' "$GPG_PRIVATE_KEY" | base64 -d ;;
+          esac | gpg --batch --import
+          preset="$(gpgconf --list-dirs libexecdir)/gpg-preset-passphrase"
+          for keygrip in $(gpg --batch --list-secret-keys --with-keygrip --with-colons | awk -F: '$1 == "grp" { print $10 }'); do
+            printf '%s' "$PASSPHRASE" | "$preset" --preset "$keygrip"
+          done
+          fingerprint=$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')
+          echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
