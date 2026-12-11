@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 jobs:
-  # Ensure project builds before running testing matrix
+  # Ensure project builds before running the acceptance tests
   build:
     name: Build
     runs-on: ubuntu-latest
@@ -47,19 +47,17 @@ jobs:
           git diff --compact-summary --exit-code || \
             (echo; echo "Unexpected difference in directories after code generation. Run 'go generate ./...' command and commit."; exit 1)
 
-  # Run acceptance tests in a matrix with Terraform CLI versions
+  # Run the acceptance tests with the latest stable Terraform CLI only. They
+  # run against a shared Zentral test server, and some tests must use a fixed
+  # real object (the Google Workspace group, the test package) that the server
+  # only accepts once at a time: a matrix of Terraform versions created it
+  # from both legs in the same second, and one leg failed with a uniqueness
+  # error.
   test:
     name: Terraform Provider Acceptance Tests
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        # list whatever Terraform versions here you would like to support
-        terraform:
-          - '1.16.*'
-          - '1.17.*'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -68,7 +66,7 @@ jobs:
           cache: true
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
-          terraform_version: ${{ matrix.terraform }}
+          terraform_version: latest
           terraform_wrapper: false
       - run: go mod download
       - env:
