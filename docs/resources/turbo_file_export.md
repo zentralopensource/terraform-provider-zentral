@@ -44,7 +44,7 @@ resource "zentral_turbo_file_export" "install_logs" {
 ### Optional
 
 - `description` (String) Description of the Turbo file export.
-- `max_size` (Number) The maximum total size of the collected files, in bytes, before compression. Defaults to `104857600` (100 MiB). The maximum is `524288000` (500 MiB).
+- `max_size` (Number) The maximum total size of the collected files, in bytes, before compression. Between `1048576` (1 MiB) and `524288000` (500 MiB). Defaults to `104857600` (100 MiB).
 
 ### Read-Only
 

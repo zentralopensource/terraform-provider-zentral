@@ -73,13 +73,13 @@ func (r *TurboFileExportResource) Schema(ctx context.Context, req resource.Schem
 				},
 			},
 			"max_size": schema.Int64Attribute{
-				Description:         "The maximum total size of the collected files, in bytes, before compression. Defaults to 104857600 (100 MiB). The maximum is 524288000 (500 MiB).",
-				MarkdownDescription: "The maximum total size of the collected files, in bytes, before compression. Defaults to `104857600` (100 MiB). The maximum is `524288000` (500 MiB).",
+				Description:         "The maximum total size of the collected files, in bytes, before compression. Between 1048576 (1 MiB) and 524288000 (500 MiB). Defaults to 104857600 (100 MiB).",
+				MarkdownDescription: "The maximum total size of the collected files, in bytes, before compression. Between `1048576` (1 MiB) and `524288000` (500 MiB). Defaults to `104857600` (100 MiB).",
 				Optional:            true,
 				Computed:            true,
 				Default:             int64default.StaticInt64(104857600),
 				Validators: []validator.Int64{
-					int64validator.Between(1, 524288000),
+					int64validator.Between(1048576, 524288000),
 				},
 			},
 			"version": schema.Int64Attribute{

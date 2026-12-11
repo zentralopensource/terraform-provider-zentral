@@ -2,6 +2,7 @@ package provider
 
 import (
 	"fmt"
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
@@ -16,6 +17,11 @@ func TestAccTurboFileExportResource(t *testing.T) {
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
+			// Refused before any API call
+			{
+				Config:      testAccTurboFileExportResourceConfigTooSmall(name),
+				ExpectError: regexp.MustCompile(`(?s)max_size.*between 1048576 and 524288000`),
+			},
 			// Create and Read with defaults
 			{
 				Config: testAccTurboFileExportResourceConfigBare(name),
@@ -71,6 +77,16 @@ func TestAccTurboFileExportResource(t *testing.T) {
 			},
 		},
 	})
+}
+
+func testAccTurboFileExportResourceConfigTooSmall(name string) string {
+	return fmt.Sprintf(`
+resource "zentral_turbo_file_export" "test" {
+  name     = %[1]q
+  patterns = ["/var/log/install.log*"]
+  max_size = 1048575
+}
+`, name)
 }
 
 func testAccTurboFileExportResourceConfigBare(name string) string {
