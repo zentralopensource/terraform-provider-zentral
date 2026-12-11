@@ -2,6 +2,7 @@ package provider
 
 import (
 	"fmt"
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
@@ -18,6 +19,11 @@ func TestAccMDMACMEIssuerResource(t *testing.T) {
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
+			// Refused before any API call: an RSA key cannot be hardware bound
+			{
+				Config:      testAccMDMACMEIssuerResourceRSAHardwareBoundConfig(firstName),
+				ExpectError: regexp.MustCompile("An RSA key cannot be hardware bound"),
+			},
 			// Create and Read
 			{
 				Config: testAccMDMACMEIssuerResourceFirstConfig(firstName),
@@ -153,6 +159,21 @@ func TestAccMDMACMEIssuerResource(t *testing.T) {
 			},
 		},
 	})
+}
+
+func testAccMDMACMEIssuerResourceRSAHardwareBoundConfig(name string) string {
+	return fmt.Sprintf(`
+resource  "zentral_mdm_acme_issuer" "test" {
+  name             = %[1]q
+  directory_url    = "https://www.example.com/acme1"
+  key_type         = "RSA"
+  hardware_bound   = true
+  backend          = "STATIC_CHALLENGE"
+  static_challenge = {
+    challenge = "Yolo"
+  }
+}
+`, name)
 }
 
 func testAccMDMACMEIssuerResourceFirstConfig(name string) string {

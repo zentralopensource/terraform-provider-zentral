@@ -77,8 +77,8 @@ func (r *MDMACMEIssuerResource) Schema(ctx context.Context, req resource.SchemaR
 				},
 			},
 			"key_size": schema.Int64Attribute{
-				Description:         "The key size in bits. An 'ECSECPrimeRandom' key needs '192', '256', '384' or '521', the size of its curve, and defaults to '384'. An 'RSA' key needs a multiple of '8' from '1024' through '4096', and defaults to '2048'.",
-				MarkdownDescription: "The key size in bits. An `ECSECPrimeRandom` key needs `192`, `256`, `384` or `521`, the size of its curve, and defaults to `384`. An `RSA` key needs a multiple of `8` from `1024` through `4096`, and defaults to `2048`.",
+				Description:         "The key size in bits. An 'ECSECPrimeRandom' key needs '192', '256', '384' or '521', the size of its curve, and defaults to '384'. A hardware-bound key needs '256' or '384'. An 'RSA' key needs a multiple of '8' from '1024' through '4096', and defaults to '2048'.",
+				MarkdownDescription: "The key size in bits. An `ECSECPrimeRandom` key needs `192`, `256`, `384` or `521`, the size of its curve, and defaults to `384`. A hardware-bound key needs `256` or `384`. An `RSA` key needs a multiple of `8` from `1024` through `4096`, and defaults to `2048`.",
 				Optional:            true,
 				Computed:            true,
 				PlanModifiers: []planmodifier.Int64{

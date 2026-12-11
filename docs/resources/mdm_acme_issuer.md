@@ -29,7 +29,7 @@ The resource `zentral_mdm_acme_issuer` manages MDM ACME issuers.
 - `extended_key_usage` (Set of String) The device requests this extended key usage for the certificate that the ACME server issues.
 - `hardware_bound` (Boolean) Indicates if the private key must be bound to the device. Defaults to `true` for an `ECSECPrimeRandom` key, and to `false` for an `RSA` key, which cannot be hardware bound.
 - `ident` (Attributes) IDent backend parameters. (see [below for nested schema](#nestedatt--ident))
-- `key_size` (Number) The key size in bits. An `ECSECPrimeRandom` key needs `192`, `256`, `384` or `521`, the size of its curve, and defaults to `384`. An `RSA` key needs a multiple of `8` from `1024` through `4096`, and defaults to `2048`.
+- `key_size` (Number) The key size in bits. An `ECSECPrimeRandom` key needs `192`, `256`, `384` or `521`, the size of its curve, and defaults to `384`. A hardware-bound key needs `256` or `384`. An `RSA` key needs a multiple of `8` from `1024` through `4096`, and defaults to `2048`.
 - `microsoft_ca` (Attributes) Microsoft CA backend parameters. (see [below for nested schema](#nestedatt--microsoft_ca))
 - `okta_ca` (Attributes) Okta CA backend parameters. (see [below for nested schema](#nestedatt--okta_ca))
 - `static_challenge` (Attributes) Static Challenge backend parameters. (see [below for nested schema](#nestedatt--static_challenge))
