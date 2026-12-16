@@ -91,16 +91,15 @@ func TestOsqueryQueryLogRemovedActionsDefault(t *testing.T) {
 	config := func(snapshotMode string) string {
 		return testOlderZentralProviderConfig(server) + fmt.Sprintf(`
 resource "zentral_osquery_query" "test" {
-  name                     = "test"
-  sql                      = "SELECT 'OK' AS ztl_status;"
-  compliance_check_enabled = %[1]s
+  name = "test"
+  sql  = "SELECT 1;"
   scheduling = {
     pack_id  = 1
     interval = 60
-    %[2]s
+    %s
   }
 }
-`, strconv.FormatBool(snapshotMode != ""), snapshotMode)
+`, snapshotMode)
 	}
 
 	resource.UnitTest(t, resource.TestCase{
@@ -132,7 +131,8 @@ resource "zentral_osquery_query" "test" {
 }
 
 // newOsqueryQueryServer answers the Osquery query endpoints with what it was sent, and refuses
-// log_removed_actions in snapshot mode as Zentral does.
+// what Zentral refuses about the scheduling: log_removed_actions in snapshot mode, and a compliance
+// check or a tag update on a query whose current scheduling, not the requested one, is in diff mode.
 func newOsqueryQueryServer(t *testing.T) *httptest.Server {
 	var mu sync.Mutex
 	queries := map[int]map[string]any{}
@@ -147,7 +147,7 @@ func newOsqueryQueryServer(t *testing.T) *httptest.Server {
 			_ = json.NewEncoder(w).Encode(body)
 		}
 	}
-	read := func(r *http.Request, id int, version int) (map[string]any, error) {
+	read := func(r *http.Request, id int, version int, current map[string]any) (map[string]any, error) {
 		var query map[string]any
 		if err := json.NewDecoder(r.Body).Decode(&query); err != nil {
 			return nil, err
@@ -155,6 +155,11 @@ func newOsqueryQueryServer(t *testing.T) *httptest.Server {
 		if scheduling, ok := query["scheduling"].(map[string]any); ok {
 			if scheduling["snapshot_mode"] == true && scheduling["log_removed_actions"] == true {
 				return nil, fmt.Errorf("'log_removed_actions' and 'snapshot_mode' are mutually exclusive")
+			}
+		}
+		if query["compliance_check_enabled"] == true || query["tag"] != nil {
+			if scheduling, ok := current["scheduling"].(map[string]any); ok && scheduling["snapshot_mode"] != true {
+				return nil, fmt.Errorf("query scheduled in diff mode")
 			}
 		}
 		query["id"] = id
@@ -183,7 +188,7 @@ func newOsqueryQueryServer(t *testing.T) *httptest.Server {
 				write(w, http.StatusMethodNotAllowed, nil)
 				return
 			}
-			query, err := read(r, nextID, 1)
+			query, err := read(r, nextID, 1, nil)
 			if err != nil {
 				write(w, http.StatusBadRequest, map[string]string{"detail": err.Error()})
 				return
@@ -204,7 +209,7 @@ func newOsqueryQueryServer(t *testing.T) *httptest.Server {
 		case http.MethodGet:
 			write(w, http.StatusOK, query)
 		case http.MethodPut:
-			updated, err := read(r, id, query["version"].(int))
+			updated, err := read(r, id, query["version"].(int), query)
 			if err != nil {
 				write(w, http.StatusBadRequest, map[string]string{"detail": err.Error()})
 				return

@@ -103,8 +103,8 @@ func (d *OsqueryQueryDataSource) Schema(ctx context.Context, req datasource.Sche
 						Computed:            true,
 					},
 					"log_removed_actions": schema.BoolAttribute{
-						Description:         "If true, removed actions should be logged. Never true in snapshot mode.",
-						MarkdownDescription: "If `true`, removed actions should be logged. Never `true` in snapshot mode.",
+						Description:         "If true, removed actions should be logged.",
+						MarkdownDescription: "If `true`, removed actions should be logged.",
 						Computed:            true,
 					},
 					"snapshot_mode": schema.BoolAttribute{
