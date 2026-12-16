@@ -44,6 +44,6 @@ Read-Only:
 
 - `can_be_denylisted` (Boolean) If `true`, this query can be denylisted when stopped by the watchdog for excessive resource consumption. Defaults to `true`.
 - `interval` (Number) the query frequency, in seconds. It has a maximum value of 604,800 (1 week).
-- `log_removed_actions` (Boolean) If `true`, remove actions should be logged. Default to `true`.
+- `log_removed_actions` (Boolean) If `true`, removed actions should be logged.
 - `pack_id` (Number) The `ID` of the pack.
 - `snapshot_mode` (Boolean) If `true`, differentials will not be stored and this query will not emulate an event stream. Defaults to `false`.

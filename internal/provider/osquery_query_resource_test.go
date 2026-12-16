@@ -160,6 +160,24 @@ func TestAccOsqueryQueryResource(t *testing.T) {
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
+			// Schedule in diff mode, log_removed_actions follows snapshot_mode
+			{
+				Config: testAccOsqueryQueryResourceConfigDiff(thirdName),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckNoResourceAttr(
+						resourceName, "tag_id"),
+					resource.TestCheckResourceAttr(
+						resourceName, "scheduling.log_removed_actions", "true"),
+					resource.TestCheckResourceAttr(
+						resourceName, "scheduling.snapshot_mode", "false"),
+				),
+			},
+			// ImportState
+			{
+				ResourceName:      resourceName,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
 		},
 	})
 }
@@ -222,13 +240,35 @@ resource "zentral_osquery_query" "test" {
   value                    = "Not much"
   tag_id                   = zentral_tag.test.id
   scheduling = {
-    can_be_denylisted   = false,
-    interval            = 161,
-    log_removed_actions = false,
-    pack_id             = zentral_osquery_pack.test.id
-    shard               = 10
-    snapshot_mode       = true
+    can_be_denylisted = false,
+    interval          = 161,
+    pack_id           = zentral_osquery_pack.test.id
+    shard             = 10
+    snapshot_mode     = true
   }
 }
 `, name, platforms)
+}
+
+// The tag stays after the query stops using it: Terraform deletes a tag removed from the
+// configuration before it updates the query, and Zentral refuses to delete a tag in use.
+func testAccOsqueryQueryResourceConfigDiff(name string) string {
+	return fmt.Sprintf(`
+resource "zentral_tag" "test" {
+  name = %[1]q
+}
+
+resource "zentral_osquery_pack" "test" {
+  name = %[1]q
+}
+
+resource "zentral_osquery_query" "test" {
+  name = %[1]q
+  sql  = "SELECT 1;"
+  scheduling = {
+    interval = 161,
+    pack_id  = zentral_osquery_pack.test.id
+  }
+}
+`, name)
 }
