@@ -1,7 +1,10 @@
 package provider
 
 import (
+	"context"
+
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/zentralopensource/goztl"
 )
@@ -53,6 +56,31 @@ func addAuthenticationToReqWithState(data mdmDEPEnrollment, mder *goztl.MDMDEPEn
 	mder.UseRealmUser = oMap["use_for_setup_assistant_user"].(types.Bool).ValueBool()
 	mder.RealmUserIsAdmin = oMap["setup_assistant_user_is_admin"].(types.Bool).ValueBool()
 	mder.UsernamePattern = oMap["setup_assistant_username_pattern"].(types.String).ValueString()
+}
+
+// A static default can only fit one value of use_for_setup_assistant_user: true, the Zentral default, is refused
+// when the realm user is not used for the Setup Assistant user.
+type mdeSetupAssistantUserIsAdminDefault struct{}
+
+func (m mdeSetupAssistantUserIsAdminDefault) Description(ctx context.Context) string {
+	return "Defaults to the value of use_for_setup_assistant_user."
+}
+
+func (m mdeSetupAssistantUserIsAdminDefault) MarkdownDescription(ctx context.Context) string {
+	return "Defaults to the value of `use_for_setup_assistant_user`."
+}
+
+func (m mdeSetupAssistantUserIsAdminDefault) PlanModifyBool(ctx context.Context, req planmodifier.BoolRequest, resp *planmodifier.BoolResponse) {
+	if !req.ConfigValue.IsNull() {
+		return
+	}
+	var useForSetupAssistantUser types.Bool
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, req.Path.ParentPath().AtName("use_for_setup_assistant_user"), &useForSetupAssistantUser)...)
+	// Null without an authentication block: the default of the block applies.
+	if resp.Diagnostics.HasError() || useForSetupAssistantUser.IsNull() {
+		return
+	}
+	resp.PlanValue = useForSetupAssistantUser
 }
 
 // Extra admin

@@ -55,14 +55,41 @@ resource "zentral_mdm_dep_enrollment" "simple" {
   }
 }
 
-// New tag that devices will get at enrollment
-resource "zentral_tag" "new-devices" {
-  name = "New device"
-}
-
 // Existing realm used to authenticate during ADE/DEP
 data "zentral_realm" "google-workspace-ade" {
   name = "Google Workspace ADE authentication"
+}
+
+// ADE/DEP enrollment with authentication, without prefilling the Setup Assistant user form
+resource "zentral_mdm_dep_enrollment" "authentication" {
+  display_name = "Zentral MDM"
+
+  push_certificate_id = data.zentral_mdm_push_certificate.default.id
+
+  // Certificate issuer
+  scep_issuer_id = data.zentral_mdm_scep_issuer.default.id
+
+  // Enrollment
+  enrollment = {
+    meta_business_unit_id = zentral_meta_business_unit.default.id
+  }
+
+  // Authentication
+  authentication = {
+    realm_uuid                   = data.zentral_realm.google-workspace-ade.uuid
+    use_for_setup_assistant_user = false
+  }
+
+  // https://developer.apple.com/documentation/devicemanagement/profile/
+  profile = {
+    virtual_server_id = data.zentral_mdm_dep_virtual_server.this.id
+    name              = "Zentral MDM authentication"
+  }
+}
+
+// New tag that devices will get at enrollment
+resource "zentral_tag" "new-devices" {
+  name = "New device"
 }
 
 // New blueprint
@@ -89,7 +116,7 @@ resource "zentral_mdm_dep_enrollment" "full" {
   // Enrollment
   enrollment = {
     meta_business_unit_id = zentral_meta_business_unit.default.id
-    tag_ids               = [zentral_tag.new-device.id]
+    tag_ids               = [zentral_tag.new-devices.id]
   }
 
   // Authentication
@@ -228,9 +255,12 @@ Optional:
 Required:
 
 - `realm_uuid` (String) `UUID` of the realm used to authenticate the users during ADE/DEP enrollment.
-- `setup_assistant_user_is_admin` (Boolean) If `true`, the user created with the Setup Assistant form will be admin.
-- `setup_assistant_username_pattern` (String) Pattern used to derive the username from the realm user details. Either  `$REALM_USER.DEVICE_USERNAME` or `$REALM_USER.EMAIL_PREFIX`.
 - `use_for_setup_assistant_user` (Boolean) If `true`, the realm user details are used to prefill the Setup Assistant user form.
+
+Optional:
+
+- `setup_assistant_user_is_admin` (Boolean) If `true`, the user created with the Setup Assistant form will be admin. Can only be `true` if `use_for_setup_assistant_user` is `true`. Defaults to the value of `use_for_setup_assistant_user`.
+- `setup_assistant_username_pattern` (String) Pattern used to derive the username from the realm user details. Either `$REALM_USER.DEVICE_USERNAME` or `$REALM_USER.EMAIL_PREFIX`. Required if `use_for_setup_assistant_user` is `true`, and must be left unset otherwise.
 
 
 <a id="nestedatt--extra_admin"></a>

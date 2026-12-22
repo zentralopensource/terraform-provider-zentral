@@ -40,14 +40,41 @@ resource "zentral_mdm_dep_enrollment" "simple" {
   }
 }
 
-// New tag that devices will get at enrollment
-resource "zentral_tag" "new-devices" {
-  name = "New device"
-}
-
 // Existing realm used to authenticate during ADE/DEP
 data "zentral_realm" "google-workspace-ade" {
   name = "Google Workspace ADE authentication"
+}
+
+// ADE/DEP enrollment with authentication, without prefilling the Setup Assistant user form
+resource "zentral_mdm_dep_enrollment" "authentication" {
+  display_name = "Zentral MDM"
+
+  push_certificate_id = data.zentral_mdm_push_certificate.default.id
+
+  // Certificate issuer
+  scep_issuer_id = data.zentral_mdm_scep_issuer.default.id
+
+  // Enrollment
+  enrollment = {
+    meta_business_unit_id = zentral_meta_business_unit.default.id
+  }
+
+  // Authentication
+  authentication = {
+    realm_uuid                   = data.zentral_realm.google-workspace-ade.uuid
+    use_for_setup_assistant_user = false
+  }
+
+  // https://developer.apple.com/documentation/devicemanagement/profile/
+  profile = {
+    virtual_server_id = data.zentral_mdm_dep_virtual_server.this.id
+    name              = "Zentral MDM authentication"
+  }
+}
+
+// New tag that devices will get at enrollment
+resource "zentral_tag" "new-devices" {
+  name = "New device"
 }
 
 // New blueprint
@@ -74,7 +101,7 @@ resource "zentral_mdm_dep_enrollment" "full" {
   // Enrollment
   enrollment = {
     meta_business_unit_id = zentral_meta_business_unit.default.id
-    tag_ids               = [zentral_tag.new-device.id]
+    tag_ids               = [zentral_tag.new-devices.id]
   }
 
   // Authentication
