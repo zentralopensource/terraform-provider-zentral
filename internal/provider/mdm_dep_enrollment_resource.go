@@ -54,14 +54,20 @@ var mdeAuthenticationSchema schema.SingleNestedAttribute = schema.SingleNestedAt
 			Required:            true,
 		},
 		"setup_assistant_user_is_admin": schema.BoolAttribute{
-			Description:         "If true, the user created with the Setup Assistant form will be admin.",
-			MarkdownDescription: "If `true`, the user created with the Setup Assistant form will be admin.",
-			Required:            true,
+			Description:         "If true, the user created with the Setup Assistant form will be admin. Can only be true if use_for_setup_assistant_user is true. Defaults to the value of use_for_setup_assistant_user.",
+			MarkdownDescription: "If `true`, the user created with the Setup Assistant form will be admin. Can only be `true` if `use_for_setup_assistant_user` is `true`. Defaults to the value of `use_for_setup_assistant_user`.",
+			Optional:            true,
+			Computed:            true,
+			PlanModifiers: []planmodifier.Bool{
+				mdeSetupAssistantUserIsAdminDefault{},
+			},
 		},
 		"setup_assistant_username_pattern": schema.StringAttribute{
-			Description:         "Pattern used to derive the username from the realm user details. Either  $REALM_USER.DEVICE_USERNAME or $REALM_USER.EMAIL_PREFIX.",
-			MarkdownDescription: "Pattern used to derive the username from the realm user details. Either  `$REALM_USER.DEVICE_USERNAME` or `$REALM_USER.EMAIL_PREFIX`.",
-			Required:            true,
+			Description:         "Pattern used to derive the username from the realm user details. Either $REALM_USER.DEVICE_USERNAME or $REALM_USER.EMAIL_PREFIX. Required if use_for_setup_assistant_user is true, and must be left unset otherwise.",
+			MarkdownDescription: "Pattern used to derive the username from the realm user details. Either `$REALM_USER.DEVICE_USERNAME` or `$REALM_USER.EMAIL_PREFIX`. Required if `use_for_setup_assistant_user` is `true`, and must be left unset otherwise.",
+			Optional:            true,
+			Computed:            true,
+			Default:             stringdefault.StaticString(""),
 			Validators: []validator.String{
 				stringvalidator.OneOf([]string{"$REALM_USER.DEVICE_USERNAME", "$REALM_USER.EMAIL_PREFIX"}...),
 			},

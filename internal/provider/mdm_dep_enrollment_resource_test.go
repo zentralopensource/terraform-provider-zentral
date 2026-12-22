@@ -124,7 +124,11 @@ func TestAccMDMDEPEnrollmentResource(t *testing.T) {
 			},
 			// Update and Read
 			{
-				Config: testAccMDMDEPEnrollmentResourceConfigFull(name, tagName),
+				Config: testAccMDMDEPEnrollmentResourceConfigFull(name, tagName, `
+    use_for_setup_assistant_user     = true
+    setup_assistant_user_is_admin    = true
+    setup_assistant_username_pattern = "$REALM_USER.EMAIL_PREFIX"
+`),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(
 						resourceName, "display_name", name),
@@ -233,6 +237,28 @@ func TestAccMDMDEPEnrollmentResource(t *testing.T) {
 				ImportState:       true,
 				ImportStateVerify: true,
 			},
+			// Update and Read, with a realm that is not used for the Setup Assistant user
+			{
+				Config: testAccMDMDEPEnrollmentResourceConfigFull(name, tagName, `
+    use_for_setup_assistant_user = false
+`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrPair(
+						resourceName, "authentication.realm_uuid", rResourceName, "uuid"),
+					resource.TestCheckResourceAttr(
+						resourceName, "authentication.use_for_setup_assistant_user", "false"),
+					resource.TestCheckResourceAttr(
+						resourceName, "authentication.setup_assistant_user_is_admin", "false"),
+					resource.TestCheckResourceAttr(
+						resourceName, "authentication.setup_assistant_username_pattern", ""),
+				),
+			},
+			// ImportState
+			{
+				ResourceName:      resourceName,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
 		},
 	})
 }
@@ -281,7 +307,7 @@ resource "zentral_mdm_dep_enrollment" "test" {
 `, name)
 }
 
-func testAccMDMDEPEnrollmentResourceConfigFull(name string, tagName string) string {
+func testAccMDMDEPEnrollmentResourceConfigFull(name string, tagName string, authentication string) string {
 	return fmt.Sprintf(`
 resource "zentral_meta_business_unit" "test" {
   name = %[1]q
@@ -360,10 +386,8 @@ resource "zentral_mdm_dep_enrollment" "test" {
   }
 
   authentication = {
-    realm_uuid                       = data.zentral_realm.test.uuid
-    use_for_setup_assistant_user     = true
-    setup_assistant_user_is_admin    = true
-    setup_assistant_username_pattern = "$REALM_USER.EMAIL_PREFIX"
+    realm_uuid = data.zentral_realm.test.uuid
+    %[3]s
   }
 
   extra_admin = {
@@ -411,5 +435,5 @@ resource "zentral_mdm_dep_enrollment" "test" {
     auto_macos_min_version_until = "28"
   }
 }
-`, name, tagName)
+`, name, tagName, authentication)
 }
