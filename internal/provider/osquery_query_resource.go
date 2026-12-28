@@ -22,6 +22,7 @@ import (
 // Ensure provider defined types fully satisfy framework interfaces
 var _ resource.Resource = &OsqueryQueryResource{}
 var _ resource.ResourceWithImportState = &OsqueryQueryResource{}
+var _ resource.ResourceWithValidateConfig = &OsqueryQueryResource{}
 
 func NewOsqueryQueryResource() resource.Resource {
 	return &OsqueryQueryResource{}
@@ -93,8 +94,8 @@ func (r *OsqueryQueryResource) Schema(ctx context.Context, req resource.SchemaRe
 				Computed:            true,
 			},
 			"compliance_check_enabled": schema.BoolAttribute{
-				Description:         "If true, the query will be used as compliance check. Defaults to false.",
-				MarkdownDescription: "If `true`, the query will be used as compliance check. Defaults to `false`.",
+				Description:         "If true, the query will be used as compliance check. Its SQL must then contain ztl_status, it cannot update a tag, and it can only be scheduled in snapshot mode. Defaults to false.",
+				MarkdownDescription: "If `true`, the query will be used as compliance check. Its SQL must then contain `ztl_status`, it cannot update a tag, and it can only be scheduled in snapshot mode. Defaults to `false`.",
 				Optional:            true,
 				Computed:            true,
 				Default:             booldefault.StaticBool(false),
@@ -105,8 +106,8 @@ func (r *OsqueryQueryResource) Schema(ctx context.Context, req resource.SchemaRe
 				Computed:            true,
 			},
 			"tag_id": schema.Int64Attribute{
-				Description:         "ID of the machine tag that is updated by this query.",
-				MarkdownDescription: "`ID` of the machine tag that is updated by this query.",
+				Description:         "ID of the machine tag that is updated by this query. A tag update query cannot be a compliance check, and it can only be scheduled in snapshot mode.",
+				MarkdownDescription: "`ID` of the machine tag that is updated by this query. A tag update query cannot be a compliance check, and it can only be scheduled in snapshot mode.",
 				Optional:            true,
 			},
 			"scheduling": schema.SingleNestedAttribute{
@@ -127,15 +128,17 @@ func (r *OsqueryQueryResource) Schema(ctx context.Context, req resource.SchemaRe
 						},
 					},
 					"log_removed_actions": schema.BoolAttribute{
-						Description:         "If true, removed actions should be logged. Default to true.",
-						MarkdownDescription: "If `true`, remove actions should be logged. Default to `true`.",
+						Description:         "If true, removed actions should be logged. Cannot be true in snapshot mode. Defaults to the opposite of snapshot_mode.",
+						MarkdownDescription: "If `true`, removed actions should be logged. Cannot be `true` in snapshot mode. Defaults to the opposite of `snapshot_mode`.",
 						Optional:            true,
 						Computed:            true,
-						Default:             booldefault.StaticBool(true),
+						PlanModifiers: []planmodifier.Bool{
+							osqueryLogRemovedActionsDefault{},
+						},
 					},
 					"snapshot_mode": schema.BoolAttribute{
-						Description:         "If true, differentials will not be stored and this query will not emulate an event stream. Defaults to false.",
-						MarkdownDescription: "If `true`, differentials will not be stored and this query will not emulate an event stream. Defaults to `false`.",
+						Description:         "If true, differentials will not be stored and this query will not emulate an event stream. Required for compliance check and tag update queries. Defaults to false.",
+						MarkdownDescription: "If `true`, differentials will not be stored and this query will not emulate an event stream. Required for compliance check and tag update queries. Defaults to `false`.",
 						Optional:            true,
 						Computed:            true,
 						Default:             booldefault.StaticBool(false),
@@ -160,6 +163,17 @@ func (r *OsqueryQueryResource) Schema(ctx context.Context, req resource.SchemaRe
 			},
 		},
 	}
+}
+
+func (r *OsqueryQueryResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var data osqueryQuery
+
+	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	validateOsqueryQuery(&resp.Diagnostics, data)
 }
 
 func (r *OsqueryQueryResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {

@@ -1,7 +1,13 @@
 package provider
 
 import (
+	"context"
+	"strings"
+
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/zentralopensource/goztl"
 )
@@ -92,4 +98,98 @@ func osqueryQueryRequestWithState(data osqueryQuery) *goztl.OsqueryQueryRequest 
 	}
 
 	return req
+}
+
+// The combinations Zentral refuses, checked in the plan. Unknown values are left to the server.
+func validateOsqueryQuery(diags *diag.Diagnostics, data osqueryQuery) {
+	isTrue := func(b types.Bool) bool {
+		return !b.IsUnknown() && b.ValueBool()
+	}
+	complianceCheck := isTrue(data.ComplianceCheckEnabled)
+	tag := !data.TagID.IsNull() && !data.TagID.IsUnknown()
+
+	if complianceCheck && tag {
+		for _, attrName := range []string{"compliance_check_enabled", "tag_id"} {
+			diags.AddAttributeError(
+				path.Root(attrName),
+				"Invalid Attribute Combination",
+				"A query can either be a compliance check or a tag update, not both.",
+			)
+		}
+	}
+
+	if complianceCheck && !data.SQL.IsNull() && !data.SQL.IsUnknown() && !strings.Contains(data.SQL.ValueString(), "ztl_status") {
+		diags.AddAttributeError(
+			path.Root("compliance_check_enabled"),
+			"Invalid Attribute Combination",
+			"A compliance check query must contain ztl_status in its SQL.",
+		)
+	}
+
+	if data.Scheduling.IsNull() || data.Scheduling.IsUnknown() {
+		return
+	}
+	schedulingAttrs := data.Scheduling.Attributes()
+	snapshotMode, ok := schedulingAttrs["snapshot_mode"].(types.Bool)
+	if !ok || snapshotMode.IsUnknown() {
+		return
+	}
+	snapshotModePath := path.Root("scheduling").AtName("snapshot_mode")
+
+	if snapshotMode.ValueBool() {
+		if logRemovedActions, ok := schedulingAttrs["log_removed_actions"].(types.Bool); ok && isTrue(logRemovedActions) {
+			for _, attrPath := range []path.Path{snapshotModePath, path.Root("scheduling").AtName("log_removed_actions")} {
+				diags.AddAttributeError(
+					attrPath,
+					"Invalid Attribute Combination",
+					"log_removed_actions and snapshot_mode are mutually exclusive.",
+				)
+			}
+		}
+		return
+	}
+
+	if complianceCheck {
+		diags.AddAttributeError(
+			snapshotModePath,
+			"Invalid Attribute Combination",
+			"A compliance check query can only be scheduled in snapshot mode.",
+		)
+	}
+	if tag {
+		diags.AddAttributeError(
+			snapshotModePath,
+			"Invalid Attribute Combination",
+			"A tag update query can only be scheduled in snapshot mode.",
+		)
+	}
+}
+
+// Removed actions are never logged in snapshot mode, so log_removed_actions left out of the
+// configuration follows snapshot_mode instead of a static default.
+type osqueryLogRemovedActionsDefault struct{}
+
+func (m osqueryLogRemovedActionsDefault) Description(ctx context.Context) string {
+	return "Defaults to the opposite of snapshot_mode."
+}
+
+func (m osqueryLogRemovedActionsDefault) MarkdownDescription(ctx context.Context) string {
+	return "Defaults to the opposite of `snapshot_mode`."
+}
+
+func (m osqueryLogRemovedActionsDefault) PlanModifyBool(ctx context.Context, req planmodifier.BoolRequest, resp *planmodifier.BoolResponse) {
+	if !req.ConfigValue.IsNull() {
+		return
+	}
+
+	var snapshotMode types.Bool
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, req.Path.ParentPath().AtName("snapshot_mode"), &snapshotMode)...)
+	if resp.Diagnostics.HasError() || snapshotMode.IsNull() {
+		return
+	}
+	if snapshotMode.IsUnknown() {
+		resp.PlanValue = types.BoolUnknown()
+		return
+	}
+	resp.PlanValue = types.BoolValue(!snapshotMode.ValueBool())
 }
